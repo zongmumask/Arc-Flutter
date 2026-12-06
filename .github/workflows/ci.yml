@@ -48,6 +48,9 @@ jobs:
           channel: stable
       - name: Dependencies
         run: flutter pub get
+      - name: Install CocoaPods dependencies
+        working-directory: macos
+        run: pod install
       - name: Build macOS
         run: flutter build macos --debug
       - name: Native smoke

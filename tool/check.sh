@@ -63,6 +63,7 @@ echo "[3/5] Dart analysis and tests"
 (cd "$ROOT" && flutter test)
 
 echo "[4/5] macOS build"
+(cd "$ROOT/macos" && pod install)
 (cd "$ROOT" && flutter build macos --debug)
 
 echo "[5/5] macOS native smoke"
