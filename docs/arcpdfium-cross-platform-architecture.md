@@ -161,44 +161,45 @@ sequenceDiagram
 
 ## 7. CI 与验收
 
-参考 Arc-Rust CI 的组织方式：轻量检查每次触发，重构建/产物刷新单独控制。
+远端 CI 只做快速验收；PDFium 重构建在本机执行，产物随仓库提交并由 CI 验证。
 
 ### 7.1 工作流
 
-CI 拆成两条独立流水线：
-
 | Workflow | 文件 | 触发 | 职责 |
 |---|---|---|---|
-| `APP-CI` | `.github/workflows/app-ci.yml` | push / PR | 只做 App 侧编译与验收，不重建 PDFium |
-| `PDFIUM-REFRESH` | `.github/workflows/pdfium-refresh.yml` | 每周一 / `workflow_dispatch` | 拉 PDFium main 最新提交，重建各平台库，更新 manifest |
+| `CI` | `.github/workflows/ci.yml` | push / PR | App 侧编译与验收，不重建 PDFium |
 
-`APP-CI` jobs：
+`CI` jobs：
 
 - `source-gate`（Ubuntu）：manifest 校验、ffigen 生成物漂移检查、`flutter analyze`、`flutter test`；
 - `macos-gate`（macOS runner）：`flutter build macos --debug` + `tool/macos_smoke.sh`。
 
-`PDFIUM-REFRESH` 当前先实现 macOS：
+### 7.2 本地 PDFium 刷新（非 CI）
 
-1. 解析 PDFium main HEAD SHA；
+PDFium 由本机定期构建，不走远端定时 workflow。`tool/build-pdfium.sh` 会解析 PDFium SHA、拉取源码到 `.pdfium_build/`、构建 arm64 + x86_64 静态库、合成 `Pdfium.xcframework`、导出同源头文件并更新 manifest。产物提交后由 `CI` 验收。
+
+步骤：
+
+1. 解析目标 PDFium main HEAD SHA；
 2. `gclient sync` 到该 SHA；
 3. GN/Ninja 构建 macOS arm64 + x86_64 静态库；
 4. 合成 `Pdfium.xcframework`；
 5. 导出同源公共头与内部头；
 6. 编译全部 `Extensions/*.cpp` 验证 API 漂移；
-7. 成功后提 PR 更新构建库、头文件和 manifest；
-8. 失败则开 Issue，且不修改 last-known-good 产物。
+7. 成功后由人工提交构建库、头文件和 manifest；
+8. 失败时保留 last-known-good 产物。
 
-### 7.2 本地 gate
+### 7.3 本地 gate
 
 ```bash
 ./tool/check.sh --app
 ./tool/check.sh --refresh --target macos --dry-run
 ```
 
-`--app` 镜像 App CI：manifest 校验 → ffigen 漂移检查 → analyze/test → macOS 构建 → 原生 C 冒烟。  
+`--app` 镜像 CI：manifest 校验 → ffigen 漂移检查 → analyze/test → macOS 构建 → 原生 C 冒烟。  
 `--refresh --dry-run` 检查刷新脚本参数和路径，不拉源码、不构建、不修改产物。
 
-### 7.3 烟测判据
+### 7.4 烟测判据
 
 同一套判据在 Dart 侧和原生 C 侧各跑一次：
 
@@ -242,6 +243,5 @@ Arc-Flutter/
 ├── tool/build-pdfium.sh
 ├── tool/macos_smoke.c
 ├── tool/macos_smoke.sh
-├── .github/workflows/app-ci.yml
-└── .github/workflows/pdfium-refresh.yml
+└── .github/workflows/ci.yml
 ```

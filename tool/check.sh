@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Local mirror of the GitHub Actions workflows.
+# Local mirror of the GitHub Actions CI workflow.
 #
 #   ./tool/check.sh --app
 #   ./tool/check.sh --refresh --target macos --dry-run
+#
+# --refresh is for local PDFium rebuilds; it is not part of remote CI.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -66,4 +68,4 @@ echo "[4/5] macOS build"
 echo "[5/5] macOS native smoke"
 "$ROOT/tool/macos_smoke.sh"
 
-echo "app-ci: PASS"
+echo "CI: PASS"
