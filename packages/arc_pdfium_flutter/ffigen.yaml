@@ -1,0 +1,20 @@
+name: ArcPdfiumBindings
+description: |
+  Bindings for the exported ArcPDFium Flutter bridge. The bridge is compiled
+  with the plugin from the vendored PDFium internal headers and the extension
+  sources, so the prebuilt archive's private core symbols never need to be
+  exposed to Dart directly.
+
+  Regenerate with `dart run ffigen --config ffigen.yaml`.
+output: 'lib/src/arc_pdfium_bindings.dart'
+headers:
+  entry-points:
+    - 'macos/Classes/arc_pdfium_flutter_shim.h'
+  include-directives:
+    - 'macos/Classes/arc_pdfium_flutter_shim.h'
+compiler-opts:
+  - '-Imacos/Classes'
+comments:
+  style: any
+  length: full
+silence-enum-warning: true
