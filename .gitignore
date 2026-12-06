@@ -26,6 +26,11 @@ migrate_working_dir/
 # PDFium refresh workspace (source + GN/Ninja build cache)
 .pdfium_build/
 
+# Vendored PDFium headers include a top-level build/ tree; keep it tracked even
+# when a global ignore rule excludes directories named "build".
+!packages/arc_pdfium_flutter/macos/native/PdfiumHeaders/build/
+!packages/arc_pdfium_flutter/macos/native/PdfiumHeaders/build/**
+
 # Flutter/Dart/Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id
