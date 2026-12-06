@@ -1,0 +1,54 @@
+name: APP-CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-gate:
+    name: Source gate (manifest + FFI + Dart)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Dependencies
+        run: |
+          flutter pub get
+          (cd packages/arc_pdfium_flutter && flutter pub get)
+      - name: Verify vendored artifact manifest
+        run: python3 packages/arc_pdfium_flutter/tool/verify_artifacts.py --check --target macos
+      - name: Verify generated FFI bindings
+        run: |
+          before=$(sha256sum packages/arc_pdfium_flutter/lib/src/arc_pdfium_bindings.dart | awk '{print $1}')
+          (cd packages/arc_pdfium_flutter && dart run ffigen --config ffigen.yaml)
+          after=$(sha256sum packages/arc_pdfium_flutter/lib/src/arc_pdfium_bindings.dart | awk '{print $1}')
+          test "$before" = "$after"
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+
+  macos-gate:
+    name: macOS gate (build + native smoke)
+    runs-on: macos-latest
+    needs: source-gate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Dependencies
+        run: flutter pub get
+      - name: Build macOS
+        run: flutter build macos --debug
+      - name: Native smoke
+        run: ./tool/macos_smoke.sh

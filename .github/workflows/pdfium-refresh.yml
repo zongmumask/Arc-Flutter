@@ -1,0 +1,103 @@
+name: PDFIUM-REFRESH
+
+on:
+  schedule:
+    - cron: '17 0 * * 1'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Refresh target'
+        required: true
+        default: 'macos'
+        type: choice
+        options:
+          - macos
+      ref:
+        description: 'PDFium git ref (main or full SHA)'
+        required: false
+        default: 'main'
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: pdfium-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh-macos:
+    name: Refresh macOS PDFium artifacts
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Refresh PDFium artifacts
+        id: refresh
+        env:
+          REF: ${{ github.event.inputs.ref || 'main' }}
+        run: |
+          set -o pipefail
+          bash tool/build-pdfium.sh --target macos --ref "$REF" 2>&1 | tee /tmp/pdfium-refresh.log
+          sha=$(grep '^REFRESH_SHA=' /tmp/pdfium-refresh.log | tail -1 | cut -d= -f2)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Detect changes
+        id: changes
+        run: |
+          status=$(git status --porcelain -- \
+            packages/arc_pdfium_flutter/macos/native/Vendors/Pdfium.xcframework \
+            packages/arc_pdfium_flutter/macos/native/PdfiumHeaders \
+            packages/arc_pdfium_flutter/macos/native/StandardHeaders \
+            packages/arc_pdfium_flutter/native/manifest.json)
+          if [[ -z "$status" ]]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and open PR
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ steps.refresh.outputs.sha }}
+        run: |
+          branch="pdfium/refresh-${SHA:0:7}"
+          git checkout -B "$branch"
+          git add \
+            packages/arc_pdfium_flutter/macos/native/Vendors/Pdfium.xcframework \
+            packages/arc_pdfium_flutter/macos/native/PdfiumHeaders \
+            packages/arc_pdfium_flutter/macos/native/StandardHeaders \
+            packages/arc_pdfium_flutter/native/manifest.json
+          git commit -m "build(pdfium): refresh macOS artifacts to ${SHA:0:7}"
+          git push --force origin "$branch"
+          gh pr create \
+            --base "${{ github.ref_name }}" \
+            --head "$branch" \
+            --title "PDFium refresh ${SHA:0:7}" \
+            --body "Automated PDFium refresh for ${SHA}. APP-CI will verify the rebuilt macOS artifacts." \
+            || true
+
+      - name: Nothing changed
+        if: steps.changes.outputs.changed == 'false'
+        run: echo "PDFium artifacts are already up to date."
+
+      - name: Report refresh failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF: ${{ github.event.inputs.ref || 'main' }}
+        run: |
+          gh issue create \
+            --title "PDFium refresh failed for $REF" \
+            --body "The scheduled PDFium refresh failed. Last-known-good artifacts were not modified. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            || true
