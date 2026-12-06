@@ -1,30 +1,21 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:arc_pdfium_flutter/arc_pdfium_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
-import 'package:arc_pdf_flutter/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('smoke result formats the P1 acceptance summary', () {
+    const result = ArcPdfiumSmokeResult(
+      documentPath: 'fixture.pdf',
+      pageCount: 1,
+      pageWidth: 595.3,
+      pageHeight: 841.9,
+      renderedBytes: 1234,
+      firstPixel: <int>[255, 255, 255, 255],
+      labelPrefix: 'P1-',
+      labelCount: 1,
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(result.rendered, isTrue);
+    expect(result.toString(), contains('pages=1'));
+    expect(result.toString(), contains('labelPrefix=P1-'));
   });
 }
