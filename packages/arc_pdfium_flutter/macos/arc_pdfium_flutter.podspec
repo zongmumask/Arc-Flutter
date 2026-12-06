@@ -55,7 +55,7 @@ bindings are generated with ffigen from the public C headers only.
     'HEADER_SEARCH_PATHS' => header_paths,
     'OTHER_LDFLAGS' => [
       '$(inherited)',
-      '-Wl,-exported_symbol,_FPDF_*',
+      '-Wl,-exported_symbol,_ArcPdf_*',
       '-framework CoreFoundation',
       '-framework CoreGraphics',
       '-framework CoreText',
