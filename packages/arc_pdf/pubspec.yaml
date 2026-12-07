@@ -1,0 +1,16 @@
+name: arc_pdf
+description: "Pure Dart PDF document model and wrapper APIs for Flutter apps."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  arc_pdfium:
+    path: ../arc_pdfium
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

@@ -8,7 +8,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PLUGIN="$ROOT/packages/arc_pdfium_flutter"
+PLUGIN="$ROOT/packages/arc_pdfium"
 MODE="app"
 TARGET="macos"
 DRY_RUN=0
@@ -61,6 +61,7 @@ fi
 echo "[3/5] Dart analysis and tests"
 (cd "$ROOT" && flutter analyze)
 (cd "$ROOT" && flutter test)
+(cd "$ROOT/packages/arc_pdf" && flutter test)
 
 echo "[4/5] macOS build"
 (cd "$ROOT/macos" && pod install)

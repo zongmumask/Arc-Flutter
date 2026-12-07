@@ -28,8 +28,8 @@ migrate_working_dir/
 
 # Vendored PDFium headers include a top-level build/ tree; keep it tracked even
 # when a global ignore rule excludes directories named "build".
-!packages/arc_pdfium_flutter/macos/native/PdfiumHeaders/build/
-!packages/arc_pdfium_flutter/macos/native/PdfiumHeaders/build/**
+!packages/arc_pdfium/macos/native/PdfiumHeaders/build/
+!packages/arc_pdfium/macos/native/PdfiumHeaders/build/**
 
 # Flutter/Dart/Pub related
 **/doc/api/

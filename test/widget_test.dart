@@ -1,21 +1,23 @@
-import 'package:arc_pdfium_flutter/arc_pdfium_flutter.dart';
+import 'package:arc_pdf/arc_pdf.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('smoke result formats the P1 acceptance summary', () {
-    const result = ArcPdfiumSmokeResult(
-      documentPath: 'fixture.pdf',
+  test('PdfDocumentInfo formats the acceptance summary', () {
+    const info = PdfDocumentInfo(
+      path: 'fixture.pdf',
       pageCount: 1,
-      pageWidth: 595.3,
-      pageHeight: 841.9,
-      renderedBytes: 1234,
-      firstPixel: <int>[255, 255, 255, 255],
-      labelPrefix: 'P1-',
-      labelCount: 1,
+      pageSize: PdfSize(595.3, 841.9),
+      render: PdfRenderSummary(
+        renderedBytes: 1234,
+        firstPixel: <int>[255, 255, 255, 255],
+      ),
+      label: PdfPageLabel(prefix: 'P1-', count: 1),
     );
 
-    expect(result.rendered, isTrue);
-    expect(result.toString(), contains('pages=1'));
-    expect(result.toString(), contains('labelPrefix=P1-'));
+    expect(info.render.isNonEmpty, isTrue);
+    expect(info.firstPage.index, 0);
+    expect(info.firstPage.size, same(info.pageSize));
+    expect(info.toString(), contains('pages=1'));
+    expect(info.toString(), contains('labelPrefix=P1-'));
   });
 }

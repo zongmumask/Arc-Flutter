@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:arc_pdfium_flutter/arc_pdfium_flutter.dart';
+import 'package:arc_pdf/arc_pdf.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() => runApp(const ArcPdfiumDemoApp());
@@ -11,7 +11,7 @@ class ArcPdfiumDemoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Arc PDFium P1',
+      title: 'Arc PDF',
       theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo)),
       home: const SmokePage(),
     );
@@ -31,14 +31,14 @@ class _SmokePageState extends State<SmokePage> {
   @override
   void initState() {
     super.initState();
-    _future = _runSmoke();
+    _future = _inspectDocument();
   }
 
   String get _fixturePath {
     final configured = Platform.environment['ARCPDF_SMOKE_PDF'];
     if (configured != null && File(configured).existsSync()) return configured;
 
-    const relative = 'packages/arc_pdfium_flutter/test/fixtures/smoke.pdf';
+    const relative = 'packages/arc_pdfium/test/fixtures/smoke.pdf';
     final direct = File(relative).absolute;
     if (direct.existsSync()) return direct.path;
 
@@ -53,25 +53,20 @@ class _SmokePageState extends State<SmokePage> {
     return direct.path;
   }
 
-  Future<String> _runSmoke() async {
-    final engine = await ArcPdfiumFlutter.create();
-    try {
-      final result = await engine.smoke(_fixturePath);
-      return result.toString();
-    } finally {
-      await engine.dispose();
-    }
+  Future<String> _inspectDocument() async {
+    final document = await PdfDocument.inspect(_fixturePath);
+    return document.info.toString();
   }
 
   void _rerun() {
-    final future = _runSmoke();
+    final future = _inspectDocument();
     setState(() => _future = future);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Arc PDFium P1 — macOS')),
+      appBar: AppBar(title: const Text('Arc PDF — macOS')),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: FutureBuilder<String>(
@@ -82,12 +77,12 @@ class _SmokePageState extends State<SmokePage> {
             }
             if (snapshot.hasError) {
               return SelectableText(
-                'P1 FAILED\n${snapshot.error}',
+                'INSPECT FAILED\n${snapshot.error}',
                 style: const TextStyle(color: Colors.red),
               );
             }
             return SelectableText(
-              'P1 OK — PDFium loaded, extension called\n\n${snapshot.data}',
+              'Document inspected through arc_pdf\n\n${snapshot.data}',
               style: Theme.of(context).textTheme.bodyLarge,
             );
           },

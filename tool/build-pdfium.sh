@@ -7,7 +7,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PLUGIN="$ROOT/packages/arc_pdfium_flutter"
+PLUGIN="$ROOT/packages/arc_pdfium"
 PDFIUM_URL='https://pdfium.googlesource.com/pdfium.git'
 BUILD_ROOT="$ROOT/.pdfium_build"
 PDFIUM_DIR="$BUILD_ROOT/pdfium"
@@ -184,5 +184,5 @@ python3 "$PLUGIN/tool/verify_artifacts.py" --generate --revision "$SHA"
 echo "[7/7] 完成"
 echo "REFRESH_SHA=$SHA"
 git -C "$ROOT" status --short -- \
-  packages/arc_pdfium_flutter/macos/native \
-  packages/arc_pdfium_flutter/native/manifest.json
+  packages/arc_pdfium/macos/native \
+  packages/arc_pdfium/native/manifest.json

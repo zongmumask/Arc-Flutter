@@ -23,19 +23,22 @@ jobs:
       - name: Dependencies
         run: |
           flutter pub get
-          (cd packages/arc_pdfium_flutter && flutter pub get)
+          (cd packages/arc_pdfium && flutter pub get)
+          (cd packages/arc_pdf && flutter pub get)
       - name: Verify vendored artifact manifest
-        run: python3 packages/arc_pdfium_flutter/tool/verify_artifacts.py --check --target macos
+        run: python3 packages/arc_pdfium/tool/verify_artifacts.py --check --target macos
       - name: Verify generated FFI bindings
         run: |
-          before=$(sha256sum packages/arc_pdfium_flutter/lib/src/arc_pdfium_bindings.dart | awk '{print $1}')
-          (cd packages/arc_pdfium_flutter && dart run ffigen --config ffigen.yaml)
-          after=$(sha256sum packages/arc_pdfium_flutter/lib/src/arc_pdfium_bindings.dart | awk '{print $1}')
+          before=$(sha256sum packages/arc_pdfium/lib/src/arc_pdfium_bindings.dart | awk '{print $1}')
+          (cd packages/arc_pdfium && dart run ffigen --config ffigen.yaml)
+          after=$(sha256sum packages/arc_pdfium/lib/src/arc_pdfium_bindings.dart | awk '{print $1}')
           test "$before" = "$after"
       - name: Analyze
         run: flutter analyze
       - name: Test
-        run: flutter test
+        run: |
+          flutter test
+          (cd packages/arc_pdf && flutter test)
 
   macos-gate:
     name: macOS gate (build + native smoke)

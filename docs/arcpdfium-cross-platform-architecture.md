@@ -15,12 +15,16 @@
 ```mermaid
 flowchart TB
   subgraph App["Flutter App（lib/main.dart）"]
-    UI["P1 SmokePage / 后续阅读器 UI"]
+    UI["P2 Inspect 页 / 后续阅读器 UI"]
   end
 
-  subgraph Dart["Dart 层（packages/arc_pdfium_flutter/lib）"]
-    API["ArcPdfiumFlutter 公共 API"]
-    EXEC["进程唯一引擎 isolate<br/>消息协议 / 可重入组合调用"]
+  subgraph Wrapper["Dart L2（packages/arc_pdf/lib）"]
+    DOC["PdfDocument / PdfPage / Text / Undo / Save"]
+  end
+
+  subgraph Dart["Dart L1（packages/arc_pdfium/lib）"]
+    API["ArcPdfiumEngine 公共 API"]
+    EXEC["进程唯一引擎 isolate<br/>typed command / reply / error"]
     BIND["ffigen 生成的 ArcPdfiumBindings"]
   end
 
@@ -34,7 +38,8 @@ flowchart TB
     HB["HarfBuzz 静态库"]
   end
 
-  UI --> API
+  UI --> DOC
+  DOC --> API
   API --> EXEC
   EXEC --> BIND
   BIND -->|dart:ffi| SHIM
@@ -49,9 +54,10 @@ flowchart TB
 | 层 | 内容 | 当前状态 |
 |---|---|---|
 | L1 产物 | PDFium / HarfBuzz 预构建库、同源内部头镜像、扩展源码 | 已实现 macOS |
-| L2 绑定 | `arc_pdfium_flutter_shim.h` 导出的纯 C 函数 + `ffigen` 绑定 | 已实现 |
-| L3 引擎 | 进程唯一串行执行器、Init/Destroy 生命周期、句柄隔离 | 已实现最小形态 |
-| L4 UI | 阅读器、缓存、撤销、通知等 | 规划中；当前为 P1 烟测页 |
+| L1 绑定 | `arc_pdfium_shim.h` 导出的纯 C 函数 + `ffigen` 绑定 | 已实现 |
+| L1 引擎 | 进程唯一串行执行器、ready/error handshake、typed reply | 已实现最小形态 |
+| L2 wrapper | `arc_pdf` 的 `PdfDocument` / 值模型 / 结构化错误 | P2 骨架已建立 |
+| L3 UI | 阅读器、缓存、撤销、通知等 | 规划中；当前为 P2 inspect 页 |
 
 ### 3.1 L1：同源产物
 
@@ -68,8 +74,8 @@ flowchart TB
 
 预构建 PDFium 静态库中的核心 `FPDF_*` 符号在本项目中是本地符号（`nm` 显示小写 `t`），不能直接被 Dart `dlsym` 到。因此不直接绑定核心符号，而是新增一层**随插件编译并显式导出**的 C 桥接：
 
-- 头文件：`macos/Classes/arc_pdfium_flutter_shim.h`
-- 实现：`macos/Classes/arc_pdfium_flutter_shim.c`
+- 头文件：`macos/Classes/arc_pdfium_shim.h`
+- 实现：`macos/Classes/arc_pdfium_shim.c`
 - 导出函数：`ArcPdf_InitLibrary`、`ArcPdf_LoadDocument`、`ArcPdf_RenderPage`、`ArcPdf_SetPageLabels` 等
 - 生成绑定：`lib/src/arc_pdfium_bindings.dart`，由 `dart run ffigen --config ffigen.yaml` 生成
 
@@ -130,7 +136,7 @@ macOS 插件 podspec 做三件事：
 
 平台差异被限制在：
 
-- `packages/arc_pdfium_flutter/<platform>/` 下的构建文件；
+- `packages/arc_pdfium/<platform>/` 下的构建文件；
 - 动态库加载路径（macOS/iOS 为 framework，Android/Linux 为 `.so`，Windows 为 `.dll`）；
 - 对应 runner 的嵌入方式。
 
@@ -220,7 +226,7 @@ pages=1, size=612.0x792.0, renderedBytes=14790, labelPrefix=P1-, labels=1
 
 1. **平台覆盖**：仅 macOS 跑通；其余四平台缺原生产物与构建配置。
 2. **调试沙盒**：`macos/Runner/DebugProfile.entitlements` 关闭沙盒，便于读取工程内 fixture；Release 需要安全作用域文件授权。
-3. **SPM 警告**：Flutter 3.50 提示插件尚未支持 Swift Package Manager for macOS；目前通过 CocoaPods 集成。
+3. **SPM 配置**：`pubspec.yaml` 显式关闭 `enable-swift-package-manager`；macOS 构建通过 CocoaPods 集成。
 4. **PDFium revision 升级**：内部头与库必须同步升级；扩展源码需重新适配内部 API。
 5. **符号可见性**：核心 `FPDF_*` 是本地符号，新增上层能力必须扩展 `ArcPdf_*` 桥接，而不是直接绑定核心符号。
 
@@ -229,10 +235,13 @@ pages=1, size=612.0x792.0, renderedBytes=14790, labelPrefix=P1-, labels=1
 ```text
 Arc-Flutter/
 ├── lib/main.dart
-├── packages/arc_pdfium_flutter/
+├── packages/arc_pdf/
+│   ├── lib/arc_pdf.dart
+│   └── lib/src/{document,errors,models}.dart
+├── packages/arc_pdfium/
 │   ├── lib/src/arc_pdfium_bindings.dart
 │   ├── lib/src/engine.dart
-│   ├── macos/Classes/arc_pdfium_flutter_shim.{h,c}
+│   ├── macos/Classes/arc_pdfium_shim.{h,c}
 │   ├── macos/native/Extensions/
 │   ├── macos/native/PdfiumHeaders/
 │   ├── macos/native/StandardHeaders/

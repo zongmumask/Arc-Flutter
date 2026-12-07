@@ -1,15 +1,16 @@
 # Arc Flutter
 
-单一 Flutter 工程，目标平台：macOS / iOS / Windows / Linux / Android。P1 已先跑通 macOS：消费 ArcPDFium 的预构建 PDFium、编译扩展源码、通过 dart:ffi 调用，并验证一个依赖 PDFium 内部头的扩展。
+单一 Flutter 工程，目标平台：macOS / iOS / Windows / Linux / Android。P1 已跑通 macOS 的 PDFium FFI 与扩展调用；P2 从 `arc_pdf` / `arc_pdfium` 双包结构开始建立 wrapper 层。
 
 ## 结构
 
-- `lib/main.dart`：P1 烟测页面（打开 PDF → 渲染首页 → 读写页面标签 → 关闭）。
-- `packages/arc_pdfium_flutter/`：FFI 插件。
+- `lib/main.dart`：P2 inspect 页面（通过 `arc_pdf` 打开文档快照并展示摘要）。
+- `packages/arc_pdf/`：纯 Dart wrapper 包，App 的唯一 PDF 依赖；承载 `PdfDocument`、值模型、错误与后续 Undo/Save 语义。
+- `packages/arc_pdfium/`：底层 FFI 插件，由 `arc_pdf` 依赖。
   - `macos/native/Vendors/`：ArcPDFium 的 PDFium / HarfBuzz XCFramework。
   - `macos/native/PdfiumHeaders/`：与预构建库同源的 PDFium 内部头镜像。
   - `macos/native/Extensions/`：ArcPDFium 扩展源码（随插件编译）。
-  - `macos/Classes/arc_pdfium_flutter_shim.{h,c}`：导出的纯 C 桥接层。
+  - `macos/Classes/arc_pdfium_shim.{h,c}`：导出的纯 C 桥接层。
   - `lib/src/arc_pdfium_bindings.dart`：`ffigen` 生成的绑定。
   - `native/manifest.json`：revision / 库 / 头 / 扩展源码的 sha256 清单。
 - `tool/check.sh`：本地 CI 镜像验收门。
@@ -45,4 +46,4 @@ PDFium 构建不在远端 CI 中做。需要升级时在本机执行：
 - P1 只完成 macOS；Windows / Linux / Android 的原生产物和平台构建待后续扩展。
 - Debug entitlements 关闭应用沙盒，便于从工程目录读取测试 PDF。
 - macOS 部署目标提升到 13.0，以满足 vendored XCFramework。
-- Flutter 3.50 提示该插件尚未支持 Swift Package Manager for macOS；目前仍走 CocoaPods。
+- `pubspec.yaml` 显式设置 `enable-swift-package-manager: false`；macOS 构建目前必须走 CocoaPods。

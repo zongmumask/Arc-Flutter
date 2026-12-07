@@ -4,8 +4,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PLUGIN="$ROOT/packages/arc_pdfium_flutter"
-FRAMEWORK="${ARCPDF_FRAMEWORK:-$ROOT/build/macos/Build/Products/Debug/arc_pdfium_flutter/arc_pdfium_flutter.framework/arc_pdfium_flutter}"
+PLUGIN="$ROOT/packages/arc_pdfium"
+FRAMEWORK="${ARCPDF_FRAMEWORK:-$ROOT/build/macos/Build/Products/Debug/arc_pdfium/arc_pdfium.framework/arc_pdfium}"
 PDF="${ARCPDF_SMOKE_PDF:-$PLUGIN/test/fixtures/smoke.pdf}"
 
 if [[ ! -f "$FRAMEWORK" ]]; then

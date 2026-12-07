@@ -1,7 +1,7 @@
 // P1 native gate: load the built Flutter FFI framework, exercise PDFium core
 // APIs through the exported C bridge and call one extension that depends on
 // PDFium internal headers. The Dart UI runs the same sequence via dart:ffi.
-#include "arc_pdfium_flutter_shim.h"
+#include "arc_pdfium_shim.h"
 
 #include <dlfcn.h>
 #include <stdio.h>
