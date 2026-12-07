@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
@@ -53,8 +54,35 @@ class ArcPdfiumSmokeResult {
       'firstPixel=$firstPixel, labelPrefix=$labelPrefix, labels=$labelCount)';
 }
 
+class ArcPdfPagePreview {
+  const ArcPdfPagePreview({
+    required this.path,
+    required this.pageIndex,
+    required this.width,
+    required this.height,
+    required this.stride,
+    required this.pixels,
+  });
+
+  final String path;
+  final int pageIndex;
+  final int width;
+  final int height;
+  final int stride;
+  final Uint8List pixels;
+
+  double get aspectRatio => width / height;
+}
+
 sealed class _EngineCommand {
   const _EngineCommand();
+}
+
+final class _RenderPreviewCommand extends _EngineCommand {
+  const _RenderPreviewCommand(this.path, this.pageIndex, this.scale);
+  final String path;
+  final int pageIndex;
+  final double scale;
 }
 
 final class _SmokeCommand extends _EngineCommand {
@@ -75,6 +103,11 @@ class _Request {
 sealed class _EngineReply {
   const _EngineReply(this.id);
   final int id;
+}
+
+final class _RenderPreviewReply extends _EngineReply {
+  const _RenderPreviewReply(super.id, this.value);
+  final ArcPdfPagePreview value;
 }
 
 final class _SmokeReply extends _EngineReply {
@@ -216,6 +249,21 @@ class ArcPdfiumEngine {
     );
   }
 
+  Future<ArcPdfPagePreview> renderPreview(
+    String documentPath, {
+    int pageIndex = 0,
+    double scale = 1.5,
+  }) async {
+    final reply = await _send(
+      _RenderPreviewCommand(documentPath, pageIndex, scale),
+    );
+    if (reply is _RenderPreviewReply) return reply.value;
+    throw const ArcPdfiumException(
+      code: 'engine-protocol',
+      message: 'Expected render preview reply',
+    );
+  }
+
   Future<void> _shutdown() async {
     await _send(const _ShutdownCommand());
     _replies.close();
@@ -283,6 +331,17 @@ _EngineReply _execute(
     b.ArcPdf_DestroyLibrary();
     return _ShutdownReply(id);
   }
+  if (command is _RenderPreviewCommand) {
+    return _RenderPreviewReply(
+      id,
+      _renderPreview(
+        b,
+        command.path,
+        command.pageIndex,
+        command.scale,
+      ),
+    );
+  }
   if (command is _SmokeCommand) {
     return _SmokeReply(id, _runSmoke(b, command.documentPath));
   }
@@ -294,6 +353,84 @@ _EngineReply _execute(
 }
 
 StateError _fail(String message) => StateError('ArcPDFium smoke: $message');
+
+ArcPdfPagePreview _renderPreview(
+  ArcPdfiumBindings b,
+  String documentPath,
+  int pageIndex,
+  double scale,
+) {
+  final pathPtr = documentPath.toNativeUtf8(allocator: calloc);
+  final passwordPtr = ''.toNativeUtf8(allocator: calloc);
+  try {
+    final document = b.ArcPdf_LoadDocument(
+      pathPtr.cast<Char>(),
+      passwordPtr.cast<Char>(),
+    );
+    if (document == nullptr) {
+      throw _fail('ArcPdf_LoadDocument failed for $documentPath');
+    }
+    try {
+      final pageCount = b.ArcPdf_GetPageCount(document);
+      if (pageIndex < 0 || pageIndex >= pageCount) {
+        throw _fail('page index $pageIndex out of range ($pageCount pages)');
+      }
+      final page = b.ArcPdf_LoadPage(document, pageIndex);
+      if (page == nullptr) throw _fail('ArcPdf_LoadPage($pageIndex) failed');
+      try {
+        final widthPt = b.ArcPdf_GetPageWidth(page);
+        final heightPt = b.ArcPdf_GetPageHeight(page);
+        final width = (widthPt * scale).round().clamp(1, 4096).toInt();
+        final height = (heightPt * scale).round().clamp(1, 4096).toInt();
+
+        final bitmap = b.ArcPdf_CreateBitmap(width, height);
+        if (bitmap == nullptr) throw _fail('ArcPdf_CreateBitmap failed');
+        try {
+          final buffer = b.ArcPdf_GetBitmapBuffer(bitmap);
+          final stride = b.ArcPdf_GetBitmapStride(bitmap);
+          if (buffer == nullptr || stride <= 0) {
+            throw _fail('empty bitmap buffer');
+          }
+          final source = buffer.cast<Uint8>();
+          for (var i = 0; i < stride * height; i++) {
+            source[i] = 0xff;
+          }
+          b.ArcPdf_RenderPage(bitmap, page, width, height);
+
+          final rgba = Uint8List(width * height * 4);
+          for (var y = 0; y < height; y++) {
+            final sourceRow = y * stride;
+            for (var x = 0; x < width; x++) {
+              final sourceOffset = sourceRow + x * 4;
+              final targetOffset = (y * width + x) * 4;
+              rgba[targetOffset] = source[sourceOffset + 2];
+              rgba[targetOffset + 1] = source[sourceOffset + 1];
+              rgba[targetOffset + 2] = source[sourceOffset];
+              rgba[targetOffset + 3] = source[sourceOffset + 3];
+            }
+          }
+          return ArcPdfPagePreview(
+            path: documentPath,
+            pageIndex: pageIndex,
+            width: width,
+            height: height,
+            stride: width * 4,
+            pixels: rgba,
+          );
+        } finally {
+          b.ArcPdf_DestroyBitmap(bitmap);
+        }
+      } finally {
+        b.ArcPdf_ClosePage(page);
+      }
+    } finally {
+      b.ArcPdf_CloseDocument(document);
+    }
+  } finally {
+    calloc.free(pathPtr);
+    calloc.free(passwordPtr);
+  }
+}
 
 ArcPdfiumSmokeResult _runSmoke(ArcPdfiumBindings b, String documentPath) {
   final pathPtr = documentPath.toNativeUtf8(allocator: calloc);
